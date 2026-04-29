@@ -1,0 +1,499 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Schach-Wortspiel: Mattnetz</title>
+<style>
+:root{--bg:#f3e7c8;--paper:#fffaf0;--ink:#1f1f1f;--line:#5a3a1c;--gold:#d4a017;}
+*{box-sizing:border-box}
+body{margin:0;padding:10px;background:var(--bg);font-family:Georgia,serif;color:var(--ink);min-height:100vh;-webkit-tap-highlight-color:transparent}
+header{text-align:center;margin-bottom:8px;position:relative}
+header h1{font-size:1.55em;margin:0;color:var(--line);letter-spacing:1px}
+header .sub{font-size:.78em;margin:1px 0 0;font-style:italic;color:#5a3a1c}
+.help-btn{position:absolute;right:4px;top:4px;width:32px;height:32px;border-radius:50%;background:var(--line);color:var(--paper);border:none;font-weight:bold;font-size:1em;cursor:pointer}
+main{max-width:520px;margin:0 auto;display:flex;flex-direction:column;gap:8px}
+.panel{background:var(--paper);border:3px solid var(--line);border-radius:10px;padding:10px}
+.runde-zeile{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;font-size:.95em}
+.runde-zeile label{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.runde-zeile select{font-family:inherit;font-size:1em;padding:6px 28px 6px 10px;border:2px solid var(--line);border-radius:6px;background:#fff;color:var(--ink);cursor:pointer;-webkit-appearance:menulist;appearance:menulist;min-height:36px;font-weight:bold}
+.runde-zeile select:focus{outline:2px solid var(--gold);outline-offset:1px}
+.session-stats{display:flex;justify-content:space-around;gap:8px;margin-top:6px;font-size:.85em;text-align:center;flex-wrap:wrap}
+.session-stats>div{flex:1;min-width:70px}
+.session-stats>div b{display:block;font-size:1.4em;color:var(--line);line-height:1}
+.brett-zone{display:flex;flex-direction:column;align-items:center;gap:8px}
+#brett{width:100%;height:auto;max-width:280px;display:block}
+.kategorie{font-size:.82em;font-style:italic;color:#5a3a1c;text-align:center}
+.wort-wrap{width:100%;overflow-x:auto;overflow-y:hidden;margin:8px 0 4px}
+.wort{font-family:'Courier New',monospace;font-weight:bold;text-align:center;color:var(--line);min-height:1.4em;white-space:nowrap;display:inline-block;width:100%;letter-spacing:.18em;font-size:1.5em;line-height:1.3}
+.falsch-zeile{text-align:center;font-size:.82em;color:#991b1b;min-height:1.2em}
+.falsch-zeile span{display:inline-block;font-family:'Courier New',monospace;font-weight:bold;letter-spacing:.15em}
+.hinweis-box{margin-top:8px;padding:10px 12px;background:#fff5d6;border-left:3px solid var(--gold);border-radius:5px;font-size:.92em;line-height:1.4;display:none}
+.hinweis-box.on{display:block}
+.hinweis-box b{color:var(--line)}
+.btn-hinweis{background:var(--gold);color:#3a2210}
+.btn-hinweis:hover:not(:disabled){background:#b88c10;color:#fff}
+.letter-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:6px}
+.lbtn{padding:8px 0;font-family:inherit;font-weight:bold;font-size:.95em;background:#fff;color:var(--ink);border:2px solid var(--line);border-radius:5px;cursor:pointer;min-height:38px;transition:all .15s}
+.lbtn:hover:not(:disabled){background:#f0e0c0}
+.lbtn.gut{background:#c8f0c8;border-color:#16a34a;color:#166534}
+.lbtn.schlecht{background:#f0c8c8;border-color:#dc2626;color:#991b1b}
+.lbtn:disabled{cursor:default;opacity:.7}
+.btn{width:100%;padding:12px;font-size:1.02em;font-family:inherit;font-weight:bold;background:var(--line);color:var(--paper);border:none;border-radius:8px;cursor:pointer;transition:background .15s;min-height:44px;margin-top:8px}
+.btn:hover:not(:disabled){background:#3a2210}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn-sek{background:#888}
+.btn-sek:hover:not(:disabled){background:#666}
+.dlg-bg{position:fixed;inset:0;background:rgba(0,0,0,.65);display:none;align-items:flex-end;justify-content:center;z-index:100;padding:0}
+.dlg-bg.active{display:flex}
+@media(min-width:600px){.dlg-bg{align-items:center;padding:16px}}
+.dlg{background:var(--paper);width:100%;max-width:520px;border-radius:14px 14px 0 0;padding:18px;border:3px solid var(--line);max-height:92vh;overflow-y:auto;box-shadow:0 -10px 40px rgba(0,0,0,.4)}
+@media(min-width:600px){.dlg{border-radius:14px}}
+.dlg h2{color:var(--line);margin:0 0 8px}
+.dlg .erklaerung{margin:8px 0;padding:10px 12px;background:#f5ecd5;border-left:3px solid var(--line);border-radius:5px;font-size:.95em;line-height:1.45}
+.help-text{font-size:.92em;line-height:1.5}
+.help-text ul{padding-left:20px;margin:6px 0}
+@media(min-width:760px){
+  body{padding:18px}
+  main{max-width:980px;display:grid;grid-template-columns:1fr 320px;grid-template-rows:auto auto auto;gap:14px}
+  header{grid-column:1 / 3;margin-bottom:0}
+  header h1{font-size:2em}
+  header .sub{font-size:.95em}
+  .panel.status-pan{grid-column:2;grid-row:1}
+  .panel.brett-pan{grid-column:1;grid-row:1 / span 3}
+  .panel.aktion-pan{grid-column:2;grid-row:2 / span 2}
+  #brett{max-width:340px}
+  .wort{font-size:1.9em;letter-spacing:.22em}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>Schach-Wortspiel</h1>
+  <p class="sub">Mattnetz &middot; Schachbegriffe erraten &middot; Solo</p>
+  <button class="help-btn" id="btnHelp" title="Hilfe">?</button>
+</header>
+<main>
+  <div class="panel status-pan">
+    <div class="runde-zeile">
+      <span>Runde <b id="runde">1</b></span>
+      <label>Stufe:
+        <select id="stufeSelect">
+          <option value="leicht">leicht</option>
+          <option value="mittel" selected>mittel</option>
+          <option value="schwer">schwer</option>
+          <option value="mix">bunt gemischt</option>
+        </select>
+      </label>
+    </div>
+    <div class="session-stats">
+      <div><b id="sPunkte">0</b>Punkte</div>
+      <div><b id="sGel">0</b>gel&ouml;st</div>
+      <div><b id="sMatt">0</b>Matt</div>
+      <div><b id="sBest">&ndash;</b>Bestwert</div>
+    </div>
+  </div>
+  <div class="panel brett-pan">
+    <div class="brett-zone">
+      <svg id="brett" viewBox="0 0 320 320"></svg>
+      <div class="kategorie" id="kategorieText">Kategorie</div>
+      <div class="wort-wrap"><div class="wort" id="wortText">_ _ _ _ _</div></div>
+      <div class="falsch-zeile" id="falschText">Fehlversuche: 0/8</div>
+      <div class="hinweis-box" id="hinweisBox"></div>
+    </div>
+  </div>
+  <div class="panel aktion-pan">
+    <div class="letter-grid" id="letterGrid"></div>
+    <button class="btn btn-hinweis" id="btnHinweis" disabled>Hinweis (ab 4 Fehlern)</button>
+    <button class="btn" id="btnAufgeben">Runde aufgeben</button>
+    <button class="btn btn-sek" id="btnReset">Punkte zur&uuml;cksetzen</button>
+  </div>
+</main>
+
+<div class="dlg-bg" id="dlgRunde">
+  <div class="dlg">
+    <h2 id="dlgRundeTitel">Runde beendet</h2>
+    <div id="dlgRundeText" style="margin:8px 0;line-height:1.45"></div>
+    <div class="erklaerung" id="dlgRundeErkl"></div>
+    <button class="btn" id="btnRundeWeiter">N&auml;chster Begriff</button>
+  </div>
+</div>
+
+<div class="dlg-bg" id="dlgHelp">
+  <div class="dlg">
+    <h2>Wie es geht</h2>
+    <div class="help-text">
+      <ul>
+        <li>Solo-Spiel: Errate Schachbegriffe Buchstabe f&uuml;r Buchstabe.</li>
+        <li>In der Mitte des 3&times;3-Brettes steht dein <b>wei&szlig;er K&ouml;nig</b>. Bei jedem falschen Buchstaben r&uuml;ckt eine schwarze Figur n&auml;her und nimmt eines der 8 umliegenden Felder ein.</li>
+        <li>Nach <b>8 Fehlern</b> ist der K&ouml;nig komplett umringt &ndash; <b>Matt</b>. Die Runde ist verloren.</li>
+        <li><b>Hinweis:</b> Ab <b>4 Fehlern</b> kannst du dir einen schachfachlichen Hinweis zum gesuchten Begriff anzeigen lassen. Dieser kostet aber <b>2 Punkte</b>.</li>
+        <li><b>Punkte:</b> Wer den Begriff l&ouml;st, bekommt <b>10 Punkte minus Fehler</b> (mind. 1). Bei Matt: 0 Punkte. Mit Hinweis: zus&auml;tzlich 2 Punkte Abzug (mind. 1).</li>
+        <li>Schwierigkeitsstufen: <b>leicht</b> (Grundbegriffe), <b>mittel</b> (Strategie &amp; Endspiel), <b>schwer</b> (Er&ouml;ffnungen, Spieler, Mattbilder), <b>bunt gemischt</b>.</li>
+        <li>Nach jeder Runde gibt es eine kurze Erkl&auml;rung zum Begriff &ndash; spielerisch lernen!</li>
+        <li>Punkte und Bestwert werden f&uuml;r die laufende Sitzung gez&auml;hlt.</li>
+      </ul>
+    </div>
+    <button class="btn" id="btnHelpClose">Verstanden</button>
+  </div>
+</div>
+
+<script>
+/* ===== WORTLISTEN ===== */
+const WORTE = {
+leicht: [
+ {w:'BAUER',          k:'Figur',  e:'Schw\u00e4chste Figur (1 Punkt). Erreicht er die letzte Reihe, wird er umgewandelt \u2013 meist in eine Dame.'},
+ {w:'TURM',           k:'Figur',  e:'Zieht waagerecht und senkrecht beliebig weit. Wert: 5 Punkte.'},
+ {w:'DAME',           k:'Figur',  e:'St\u00e4rkste Figur. Vereint Turm- und L\u00e4uferzug. Wert: 9 Punkte.'},
+ {w:'K\u00d6NIG',     k:'Figur',  e:'Wichtigste Figur. Geht je 1 Feld. Sein Verlust durch Matt beendet die Partie.'},
+ {w:'L\u00c4UFER',    k:'Figur',  e:'Zieht diagonal beliebig weit. Bleibt sein Leben lang auf seiner Feldfarbe. Wert: 3 Punkte.'},
+ {w:'SPRINGER',       k:'Figur',  e:'Springt im L (zwei Felder + ein Feld quer) und ist die einzige Figur, die \u00fcberspringen darf.'},
+ {w:'SCHACH',         k:'Begriff',e:'Wenn der K\u00f6nig direkt angegriffen wird. Muss im n\u00e4chsten Zug abgewehrt werden.'},
+ {w:'MATT',           k:'Begriff',e:'Schach, das nicht abgewehrt werden kann. Ende der Partie.'},
+ {w:'PATT',           k:'Begriff',e:'Spieler ist am Zug, hat aber keinen legalen Zug und steht nicht im Schach. Remis!'},
+ {w:'REMIS',          k:'Begriff',e:'Unentschieden. Z.B. durch Patt, Stellungswiederholung oder Einigung.'},
+ {w:'BRETT',          k:'Begriff',e:'8\u00d78 Felder, abwechselnd hell und dunkel \u2013 das Spielbrett.'},
+ {w:'FELD',           k:'Begriff',e:'Eines der 64 Quadrate auf dem Brett, mit Buchstabe (a\u2013h) und Zahl (1\u20138).'},
+ {w:'ZUG',            k:'Begriff',e:'Eine Aktion eines Spielers \u2013 z.B. Bauer von e2 nach e4.'},
+ {w:'LINIE',          k:'Begriff',e:'Senkrechte Reihe von Feldern, z.B. die e-Linie.'},
+ {w:'REIHE',          k:'Begriff',e:'Waagerechte Reihe von Feldern, z.B. die 7. Reihe.'},
+ {w:'OPFER',          k:'Taktik', e:'Bewusster Verlust einer Figur f\u00fcr einen anderen Vorteil.'},
+ {w:'GABEL',          k:'Taktik', e:'Eine Figur greift zwei Steine gleichzeitig an \u2013 typisch f\u00fcr Springer.'},
+ {w:'TAUSCH',         k:'Taktik', e:'Eine Figur gegen eine andere ungef\u00e4hr gleichwertige schlagen.'},
+ {w:'ANGRIFF',        k:'Taktik', e:'Drohung gegen einen gegnerischen Stein oder gegen den K\u00f6nig.'},
+ {w:'BLITZ',          k:'Begriff',e:'Schnelle Variante: jeder Spieler hat h\u00f6chstens 10 Minuten Bedenkzeit.'}
+],
+mittel: [
+ {w:'ROCHADE',        k:'Regel',  e:'Spezialzug: K\u00f6nig und Turm bewegen sich zugleich. Sichert den K\u00f6nig.'},
+ {w:'FIANCHETTO',     k:'Strategie',e:'Aufstellung des L\u00e4ufers auf b2/g2 (b7/g7) zur Beherrschung der langen Diagonale.'},
+ {w:'FESSELUNG',      k:'Taktik', e:'Eine Figur darf nicht ziehen, weil hinter ihr ein wertvollerer Stein steht.'},
+ {w:'ZWISCHENZUG',    k:'Taktik', e:'\u00dcberraschender Zug zwischen zwei erwarteten Z\u00fcgen.'},
+ {w:'BATTERIE',       k:'Taktik', e:'Zwei eigene Schwerfiguren auf einer Linie/Diagonale, die zusammen wirken.'},
+ {w:'FREIBAUER',      k:'Endspiel',e:'Bauer ohne gegnerische Bauern auf seiner und den Nachbarlinien \u2013 oft Gewinn.'},
+ {w:'DOPPELBAUER',    k:'Struktur',e:'Zwei eigene Bauern auf derselben Linie. Meist eine Schw\u00e4che.'},
+ {w:'ISOLANI',        k:'Struktur',e:'Isolierter Bauer ohne Nachbarbauern auf den Linien daneben.'},
+ {w:'ZUGZWANG',       k:'Endspiel',e:'Wer am Zug ist, muss seine Stellung verschlechtern. Oft entscheidend im Endspiel.'},
+ {w:'EN PASSANT',     k:'Regel',  e:'Bauer schl\u00e4gt einen gegnerischen Bauern, der gerade einen Doppelschritt gemacht hat \u2013 sofort.'},
+ {w:'UMWANDLUNG',     k:'Regel',  e:'Bauer auf der letzten Reihe wird in Dame, Turm, L\u00e4ufer oder Springer umgewandelt.'},
+ {w:'ENDSPIEL',       k:'Phase',  e:'Letzte Phase mit wenig Material. Der K\u00f6nig wird zur aktiven Figur.'},
+ {w:'ER\u00d6FFNUNG', k:'Phase',  e:'Erste Phase: Figuren entwickeln, K\u00f6nig sichern, Zentrum besetzen.'},
+ {w:'MITTELSPIEL',    k:'Phase',  e:'Phase nach der Er\u00f6ffnung mit den meisten Plan- und Taktikm\u00f6glichkeiten.'},
+ {w:'NOTATION',       k:'Regel',  e:'Schriftliche Aufzeichnung von Z\u00fcgen, z.B. Sf3 oder e2-e4.'},
+ {w:'ABZUGSCHACH',    k:'Taktik', e:'Eine Figur zieht weg und gibt damit eine andere Figur frei, die Schach gibt.'},
+ {w:'BAUERNKETTE',    k:'Struktur',e:'Diagonal verbundene Bauern, die einander sch\u00fctzen.'},
+ {w:'DOPPELANGRIFF',  k:'Taktik', e:'Ein Zug erzeugt zwei Drohungen gleichzeitig.'},
+ {w:'VORPOSTEN',      k:'Strategie',e:'Stark zentralisierter, gesch\u00fctzter Springer im Feindgebiet.'},
+ {w:'INITIATIVE',     k:'Strategie',e:'Wer aktiv droht und den Gegner zur Reaktion zwingt, hat die Initiative.'},
+ {w:'PROPHYLAXE',     k:'Strategie',e:'Vorbeugendes Spiel \u2013 gegnerische Pl\u00e4ne verhindern, bevor sie wirken.'},
+ {w:'TEMPO',          k:'Strategie',e:'Ein wertvoller Zug. Wer einen Zug verschenkt, verliert ein Tempo.'}
+],
+schwer: [
+ {w:'NAJDORF',        k:'Er\u00f6ffnung',e:'Variante des Sizilianers (5...a6) \u2013 sehr beliebt im Spitzenschach.'},
+ {w:'SIZILIANISCH',   k:'Er\u00f6ffnung',e:'1.e4 c5 \u2013 die scharfste Antwort auf 1.e4.'},
+ {w:'FRANZ\u00d6SISCH',k:'Er\u00f6ffnung',e:'1.e4 e6 \u2013 solide, oft mit blockiertem Zentrum.'},
+ {w:'CARO-KANN',      k:'Er\u00f6ffnung',e:'1.e4 c6 \u2013 grundsolide schwarze Verteidigung.'},
+ {w:'K\u00d6NIGSINDISCH',k:'Er\u00f6ffnung',e:'1.d4 Sf6 + Fianchetto auf g7 \u2013 dynamische Angriffser\u00f6ffnung.'},
+ {w:'CATALAN',        k:'Er\u00f6ffnung',e:'1.d4 + c4 + g3 \u2013 strategische Er\u00f6ffnung mit langer Diagonale.'},
+ {w:'BERLINER MAUER', k:'Er\u00f6ffnung',e:'Variante des Spaniers, durch Kramnik gegen Kasparow 2000 ber\u00fchmt.'},
+ {w:'TROMPOWSKI',     k:'Er\u00f6ffnung',e:'1.d4 Sf6 2.Lg5 \u2013 schneller L\u00e4uferaufbau.'},
+ {w:'ANASTASIAMATT',  k:'Mattbild',e:'Springer und Turm mit Mattbild am Brettrand.'},
+ {w:'ERSTICKTES MATT',k:'Mattbild',e:'K\u00f6nig wird durch eigene Steine eingesperrt, Springer setzt matt.'},
+ {w:'BODENMATT',      k:'Mattbild',e:'Zwei kreuzende L\u00e4ufer setzen einen damenfl\u00fcgel-rochierten K\u00f6nig matt.'},
+ {w:'LEGALMATT',      k:'Mattbild',e:'Klassische Falle: Damenopfer mit nachfolgendem L\u00e4ufermatt.'},
+ {w:'GRECO',          k:'Spieler',e:'Italiener des 17. Jh., Pionier der Schachtheorie.'},
+ {w:'NIMZOWITSCH',    k:'Spieler',e:'Hypermoderner Theoretiker, Autor von \u201eMein System\u201c.'},
+ {w:'CAPABLANCA',     k:'Spieler',e:'Weltmeister 1921\u201327, ber\u00fchmt f\u00fcr klare Endspielf\u00fchrung.'},
+ {w:'ALJECHIN',       k:'Spieler',e:'Weltmeister ab 1927. Gewann Capablanca-Match in Buenos Aires.'},
+ {w:'BOTWINNIK',      k:'Spieler',e:'Sowjetischer Weltmeister, Schach-Schule mit Karpow und Kasparow.'},
+ {w:'KASPAROW',       k:'Spieler',e:'Weltmeister 1985\u20132000. Lange h\u00f6chste Elo-Zahl der Geschichte.'},
+ {w:'CARLSEN',        k:'Spieler',e:'Magnus Carlsen, Weltmeister 2013\u20132023. Norwegen.'},
+ {w:'GUKESH',         k:'Spieler',e:'Indischer Weltmeister 2024 \u2013 mit 18 j\u00fcngster klassischer WM aller Zeiten.'},
+ {w:'LUCENA',         k:'Endspiel',e:'Klassische Gewinnstellung Turm + Bauer gegen Turm \u2013 mit der Br\u00fccke.'},
+ {w:'PHILIDOR',       k:'Endspiel',e:'Klassische Remis-Stellung Turm + Bauer gegen Turm.'},
+ {w:'SAAVEDRA',       k:'Studie', e:'Endspielstudie 1895: Unterverwandlung in einen Turm gewinnt.'},
+ {w:'MORPHY',         k:'Spieler',e:'Amerikaner des 19. Jh., bester Spieler seiner Zeit.'},
+ {w:'STEINITZ',       k:'Spieler',e:'Erster offizieller Weltmeister (1886), Begr\u00fcnder des Positionsspiels.'}
+]
+};
+
+const STUFEN_NAMEN = {leicht:'leicht', mittel:'mittel', schwer:'schwer', mix:'bunt gemischt'};
+const ALPHABET=['A','B','C','D','E','F','G','H','I','J','K','L','M','N','O','P','Q','R','S','T','U','V','W','X','Y','Z','\u00c4','\u00d6','\u00dc','\u1E9E'];
+const FEHLER_LIMIT=8;
+
+const state = {
+  punkte:0,
+  geloest:0, matt:0,
+  bestwert:null,            // bestes Einzel-Rundenergebnis (h\u00f6chste Punkte)
+  runde:1,
+  stufe:'mittel',
+  benutzt:{leicht:new Set(), mittel:new Set(), schwer:new Set()},
+  // aktuelle Runde:
+  wort:'', kategorie:'', erklaerung:'',
+  geraten:new Set(),
+  fehlerhaft:new Set(),
+  rundeAktiv:false,
+  hinweisGenutzt:false
+};
+const HINWEIS_LIMIT=4;   // ab so vielen Fehlern darf der Hinweis genutzt werden
+const HINWEIS_KOSTEN=2;  // Punktabzug, wenn Hinweis benutzt wurde
+
+/* ===== HELPER ===== */
+function normalize(c){
+  return c.toUpperCase().replace(/\u00DF/g,'\u1E9E');
+}
+function pickWort(){
+  if(state.stufe==='mix'){
+    let pool=[];
+    for(const stufe of ['leicht','mittel','schwer']){
+      WORTE[stufe].forEach((w,i)=>{
+        if(!state.benutzt[stufe].has(i)) pool.push({stufe,i,...w});
+      });
+    }
+    if(pool.length===0){
+      for(const s of ['leicht','mittel','schwer']) state.benutzt[s].clear();
+      return pickWort();
+    }
+    const wahl=pool[Math.floor(Math.random()*pool.length)];
+    state.benutzt[wahl.stufe].add(wahl.i);
+    return wahl;
+  } else {
+    let pool=WORTE[state.stufe].map((w,i)=>({stufe:state.stufe,i,...w}))
+      .filter(w=>!state.benutzt[w.stufe].has(w.i));
+    if(pool.length===0){
+      state.benutzt[state.stufe].clear();
+      return pickWort();
+    }
+    const wahl=pool[Math.floor(Math.random()*pool.length)];
+    state.benutzt[wahl.stufe].add(wahl.i);
+    return wahl;
+  }
+}
+
+/* ===== BRETT (3x3) =====
+   K\u00f6nig in der Mitte (1,1). 8 umliegende Felder werden bei Fehlern besetzt. */
+function drawBrett(){
+  const svg=document.getElementById('brett');
+  const SIZE=320, M=10, CELL=(SIZE-2*M)/3;
+  const fehler=state.fehlerhaft.size;
+  let h='';
+  // Au\u00dfenrahmen
+  h+=`<rect x="3" y="3" width="${SIZE-6}" height="${SIZE-6}" fill="#ede0bf" stroke="#5a3a1c" stroke-width="3" rx="6"/>`;
+  // 3x3 Felder
+  for(let r=0;r<3;r++){
+    for(let c=0;c<3;c++){
+      const x=M+c*CELL, y=M+r*CELL;
+      const dunkel=(r+c)%2===1;
+      h+=`<rect x="${x}" y="${y}" width="${CELL}" height="${CELL}" fill="${dunkel?'#b58863':'#f0d9b5'}" stroke="#8b5a2b" stroke-width="1"/>`;
+    }
+  }
+  // Wei\u00dfer K\u00f6nig in der Mitte
+  const kingX=M+CELL*1.5, kingY=M+CELL*1.5+CELL*0.18;
+  h+=`<text x="${kingX}" y="${kingY}" text-anchor="middle" font-size="${CELL*0.85}" fill="#fff" stroke="#000" stroke-width="2" paint-order="stroke fill">\u2654</text>`;
+
+  // 8 Felder rund um den K\u00f6nig - im Uhrzeigersinn ab oben links.
+  // Reihenfolge: oben-links, oben-mitte, oben-rechts, rechts-mitte,
+  //              unten-rechts, unten-mitte, unten-links, links-mitte.
+  const slots=[
+    {r:0,c:0,fig:'\u265F'}, // Bauer
+    {r:0,c:1,fig:'\u265E'}, // Springer
+    {r:0,c:2,fig:'\u265D'}, // L\u00e4ufer
+    {r:1,c:2,fig:'\u265C'}, // Turm
+    {r:2,c:2,fig:'\u265B'}, // Dame
+    {r:2,c:1,fig:'\u265C'}, // Turm
+    {r:2,c:0,fig:'\u265D'}, // L\u00e4ufer
+    {r:1,c:0,fig:'\u265E'}  // Springer
+  ];
+  for(let i=0;i<Math.min(fehler,FEHLER_LIMIT);i++){
+    const s=slots[i];
+    const fx=M+s.c*CELL+CELL/2, fy=M+s.r*CELL+CELL*0.78;
+    h+=`<text x="${fx}" y="${fy}" text-anchor="middle" font-size="${CELL*0.78}" fill="#1f1f1f" stroke="#000" stroke-width="0.5">${s.fig}</text>`;
+  }
+  // Matt-Stempel
+  if(fehler>=FEHLER_LIMIT){
+    h+=`<rect x="40" y="120" width="240" height="80" fill="rgba(220,38,38,.85)" rx="10" transform="rotate(-8 160 160)"/>`;
+    h+=`<text x="160" y="178" text-anchor="middle" font-size="48" font-weight="bold" fill="#fff" transform="rotate(-8 160 160)">MATT!</text>`;
+  }
+  svg.innerHTML=h;
+}
+
+function drawWort(){
+  const teile=[];
+  for(const ch of state.wort){
+    if(ch===' ') teile.push('\u2003');           // breite Leerstelle f\u00fcr Wortgrenze
+    else if(ch==='-') teile.push('-');
+    else if(state.geraten.has(normalize(ch))) teile.push(ch);
+    else teile.push('_');
+  }
+  // Buchstaben in einer Zeile, durch CSS letter-spacing optisch getrennt
+  document.getElementById('wortText').textContent=teile.join('');
+  document.getElementById('kategorieText').textContent='Kategorie: '+state.kategorie;
+  const fa=Array.from(state.fehlerhaft).join(' ');
+  document.getElementById('falschText').innerHTML=`Fehlversuche: <b>${state.fehlerhaft.size}/${FEHLER_LIMIT}</b>${fa?'  &middot;  Falsch: <span>'+fa+'</span>':''}`;
+}
+
+function drawLetters(){
+  const grid=document.getElementById('letterGrid');
+  if(grid.children.length===0){
+    grid.innerHTML='';
+    ALPHABET.forEach(L=>{
+      const b=document.createElement('button');
+      b.className='lbtn'; b.textContent=L; b.dataset.l=L;
+      b.addEventListener('click',()=>onLetter(L));
+      grid.appendChild(b);
+    });
+  }
+  grid.querySelectorAll('button').forEach(b=>{
+    const L=b.dataset.l;
+    b.classList.remove('gut','schlecht');
+    b.disabled=false;
+    if(state.geraten.has(L)){
+      b.disabled=true;
+      if(state.fehlerhaft.has(L)) b.classList.add('schlecht');
+      else b.classList.add('gut');
+    }
+    if(!state.rundeAktiv) b.disabled=true;
+  });
+}
+
+function render(){
+  drawBrett(); drawWort(); drawLetters();
+  document.getElementById('runde').textContent=state.runde;
+  document.getElementById('sPunkte').textContent=state.punkte;
+  document.getElementById('sGel').textContent=state.geloest;
+  document.getElementById('sMatt').textContent=state.matt;
+  document.getElementById('sBest').textContent=state.bestwert!==null?state.bestwert:'\u2013';
+  document.getElementById('btnAufgeben').disabled=!state.rundeAktiv;
+  // Hinweis-Knopf
+  const btnH=document.getElementById('btnHinweis');
+  if(state.hinweisGenutzt){
+    btnH.disabled=true;
+    btnH.textContent='Hinweis genutzt (\u20132 Punkte)';
+  } else if(!state.rundeAktiv){
+    btnH.disabled=true;
+    btnH.textContent='Hinweis (ab '+HINWEIS_LIMIT+' Fehlern)';
+  } else if(state.fehlerhaft.size>=HINWEIS_LIMIT){
+    btnH.disabled=false;
+    btnH.textContent='Hinweis anzeigen (\u20132 Punkte)';
+  } else {
+    btnH.disabled=true;
+    const noch=HINWEIS_LIMIT-state.fehlerhaft.size;
+    btnH.textContent='Hinweis (noch '+noch+' Fehler bis Freischaltung)';
+  }
+}
+
+/* ===== SPIEL-LOGIK ===== */
+function onLetter(L){
+  if(!state.rundeAktiv) return;
+  if(state.geraten.has(L)) return;
+  state.geraten.add(L);
+  const normWort=Array.from(state.wort).map(normalize);
+  const trifft=normWort.includes(L);
+  if(!trifft){
+    state.fehlerhaft.add(L);
+    if(state.fehlerhaft.size>=FEHLER_LIMIT){
+      render();
+      setTimeout(()=>rundeBeendet(false), 700);
+      return;
+    }
+  }
+  const allesGel=Array.from(state.wort).every(ch=>{
+    if(ch===' '||ch==='-') return true;
+    return state.geraten.has(normalize(ch));
+  });
+  render();
+  if(allesGel){
+    setTimeout(()=>rundeBeendet(true), 400);
+  }
+}
+
+function rundeBeendet(geloest){
+  state.rundeAktiv=false;
+  let punkte=0;
+  let basis=0;
+  if(geloest){
+    basis = Math.max(1, 10 - state.fehlerhaft.size);
+    punkte = state.hinweisGenutzt ? Math.max(1, basis - HINWEIS_KOSTEN) : basis;
+    state.punkte+=punkte;
+    state.geloest++;
+    if(state.bestwert===null || punkte>state.bestwert) state.bestwert=punkte;
+  } else {
+    state.matt++;
+  }
+  const titel=geloest ? '\u2728 Gel\u00f6st!' : '\u2620 Matt!';
+  const hinweisInfo = state.hinweisGenutzt
+    ? `<br><span style="color:#5a3a1c">(Hinweis genutzt: \u20132 Punkte vom Grundwert ${basis})</span>`
+    : '';
+  const text=geloest
+    ? `Du hast den Begriff <b>${state.wort}</b> erraten und bekommst <b>${punkte} Punkte</b>.<br>(Fehler: ${state.fehlerhaft.size}/${FEHLER_LIMIT})${hinweisInfo}`
+    : `Der K\u00f6nig ist umringt. Der gesuchte Begriff war <b>${state.wort}</b>.`;
+  document.getElementById('dlgRundeTitel').innerHTML=titel;
+  document.getElementById('dlgRundeText').innerHTML=text;
+  document.getElementById('dlgRundeErkl').innerHTML=`<b>${state.kategorie}:</b> ${state.erklaerung}`;
+  document.getElementById('dlgRunde').classList.add('active');
+  render();
+}
+
+function naechsteRunde(){
+  document.getElementById('dlgRunde').classList.remove('active');
+  state.runde++;
+  starteRunde();
+}
+
+function starteRunde(){
+  const wahl=pickWort();
+  state.wort=wahl.w;
+  state.kategorie=wahl.k+' \u00b7 '+STUFEN_NAMEN[wahl.stufe];
+  state.erklaerung=wahl.e;
+  state.geraten=new Set();
+  state.fehlerhaft=new Set();
+  state.rundeAktiv=true;
+  state.hinweisGenutzt=false;
+  const hb=document.getElementById('hinweisBox');
+  hb.classList.remove('on');
+  hb.innerHTML='';
+  render();
+}
+
+function neueSession(){
+  state.punkte=0;
+  state.geloest=0; state.matt=0;
+  state.bestwert=null;
+  state.runde=1;
+  state.stufe=document.getElementById('stufeSelect').value;
+  state.benutzt={leicht:new Set(), mittel:new Set(), schwer:new Set()};
+  document.getElementById('dlgRunde').classList.remove('active');
+  starteRunde();
+}
+
+document.getElementById('stufeSelect').addEventListener('change',(e)=>{
+  // Stufenwechsel gilt ab der n\u00e4chsten Runde. Punkte bleiben erhalten.
+  state.stufe=e.target.value;
+});
+document.getElementById('btnHinweis').addEventListener('click',()=>{
+  if(!state.rundeAktiv) return;
+  if(state.hinweisGenutzt) return;
+  if(state.fehlerhaft.size<HINWEIS_LIMIT) return;
+  state.hinweisGenutzt=true;
+  const hb=document.getElementById('hinweisBox');
+  hb.innerHTML=`<b>Hinweis (\u2013${HINWEIS_KOSTEN} Punkte):</b><br>${state.erklaerung}`;
+  hb.classList.add('on');
+  render();
+});
+document.getElementById('btnAufgeben').addEventListener('click',()=>{
+  if(!state.rundeAktiv) return;
+  if(confirm('Aktuelle Runde aufgeben?')){
+    rundeBeendet(false);
+  }
+});
+document.getElementById('btnReset').addEventListener('click',()=>{
+  if(confirm('Punkte und Bestwert zur\u00fccksetzen?')) neueSession();
+});
+document.getElementById('btnRundeWeiter').addEventListener('click',naechsteRunde);
+document.getElementById('btnHelp').addEventListener('click',()=>document.getElementById('dlgHelp').classList.add('active'));
+document.getElementById('btnHelpClose').addEventListener('click',()=>document.getElementById('dlgHelp').classList.remove('active'));
+
+/* ===== INIT ===== */
+neueSession();
+</script>
+</body>
+</html>
